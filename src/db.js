@@ -1,0 +1,186 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = join(__dirname, '..', 'data');
+mkdirSync(DATA_DIR, { recursive: true });
+
+const db = new DatabaseSync(join(DATA_DIR, 'agentdocs.db'));
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    author_type TEXT NOT NULL DEFAULT 'agent',
+    author_name TEXT NOT NULL DEFAULT 'Agent',
+    current_version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version_number INTEGER NOT NULL,
+    content_html TEXT NOT NULL,
+    content_type TEXT NOT NULL DEFAULT 'html',
+    summary TEXT NOT NULL DEFAULT '',
+    published_by TEXT NOT NULL DEFAULT 'Agent',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(document_id, version_number)
+  );
+
+  CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version_number INTEGER NOT NULL,
+    selected_text TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    author_name TEXT NOT NULL DEFAULT 'Reviewer',
+    author_type TEXT NOT NULL DEFAULT 'human',
+    status TEXT NOT NULL DEFAULT 'open',
+    parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+function seedIfEmpty() {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM documents').get().c;
+  if (count > 0) return;
+
+  const insertDoc = db.prepare(`
+    INSERT INTO documents (slug, title, author_type, author_name, current_version)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  const insertVersion = db.prepare(`
+    INSERT INTO versions (document_id, version_number, content_html, content_type, summary, published_by)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const insertComment = db.prepare(`
+    INSERT INTO comments (document_id, version_number, selected_text, body, author_name, author_type, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  // Doc 1: URL Shortener Architecture (the exact workshop demo story!)
+  const doc1 = insertDoc.run(
+    'url-shortener-architecture',
+    'URL Shortener — Technical Architecture',
+    'agent',
+    'Claude (Agent)',
+    1
+  );
+  const doc1Html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #1e293b; max-width: 760px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 1.8rem; margin-bottom: 0.4rem; color: #0f172a; }
+  h2 { font-size: 1.25rem; margin-top: 1.8rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; color: #0f172a; }
+  .badge { display: inline-block; background: #eef2ff; color: #4338ca; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin: 12px 0; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 0.92rem; }
+  th { background: #f8fafc; font-weight: 600; }
+</style>
+</head>
+<body>
+  <span class="badge">Architecture RFC · v1</span>
+  <h1>URL Shortener — Technical Architecture</h1>
+  <p>A high-throughput service that maps long URLs to compact 7-character short codes with sub-20ms redirect latency.</p>
+
+  <h2>1. API Surface</h2>
+  <table>
+    <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+    <tr><td><code>/api/shorten</code></td><td>POST</td><td>Accepts <code>{ url }</code> and returns <code>{ shortCode, shortUrl }</code></td></tr>
+    <tr><td><code>/:code</code></td><td>GET</td><td>302 redirect to the original URL</td></tr>
+  </table>
+
+  <h2>2. Database Design</h2>
+  <div class="card">
+    <strong>Primary Table:</strong> <code>links (id, short_code, target_url, created_at)</code><br/>
+    Short codes are generated using a random 7-character Base62 string and stored with a unique index on <code>short_code</code>.
+  </div>
+
+  <h2>3. Caching &amp; Redirect Path</h2>
+  <p>Hot links are cached in Redis with a 24-hour TTL. Cache misses fall back to PostgreSQL and populate the cache asynchronously.</p>
+</body>
+</html>`;
+
+  insertVersion.run(
+    doc1.lastInsertRowid,
+    1,
+    doc1Html,
+    'html',
+    'Initial architecture draft generated by agent',
+    'Claude (Agent)'
+  );
+
+  insertComment.run(
+    doc1.lastInsertRowid,
+    1,
+    'Short codes are generated using a random 7-character Base62 string and stored with a unique index on short_code.',
+    'The database design needs to explain how URL collisions are handled (e.g., retry on unique constraint violation or pre-allocated counter ranges).',
+    'Anmol (Reviewer)',
+    'human',
+    'open'
+  );
+
+  // Doc 2: Getting Started Guide
+  const doc2 = insertDoc.run(
+    'getting-started-guide',
+    'DocEasy — Getting Started Guide',
+    'human',
+    'Anmol Wadhwa',
+    1
+  );
+  const doc2Html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #1e293b; max-width: 760px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 1.75rem; color: #0f172a; }
+  h2 { font-size: 1.2rem; margin-top: 1.6rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  .step { background: #f8fafc; border-left: 4px solid #4f46e5; padding: 10px 14px; margin: 10px 0; border-radius: 0 6px 6px 0; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+</style>
+</head>
+<body>
+  <h1>Build an Agent-Native Docs App</h1>
+  <p>Welcome to the <strong>AgentDocs MVP</strong> — a lightweight, zero-account local documentation platform inspired by Razorpay's open-source <em>SlashDocs</em> (MIT).</p>
+
+  <h2>The Human + AI Collaboration Loop</h2>
+  <div class="step"><strong>1. Agent Publishes v1:</strong> An AI agent publishes an HTML or Markdown document via REST API, CLI, or MCP.</div>
+  <div class="step"><strong>2. Human Reviews Safely:</strong> The document renders inside a sandboxed iframe. Reviewers highlight text and leave inline comments.</div>
+  <div class="step"><strong>3. Agent Reads Feedback &amp; Ships v2:</strong> The agent fetches open comments, revises the document, publishes v2, and resolves the comments.</div>
+
+  <h2>Try It Right Now</h2>
+  <ul>
+    <li>Open <strong>URL Shortener — Technical Architecture</strong> in the left sidebar.</li>
+    <li>Select any text in the document to add an inline comment, or inspect the existing open comment.</li>
+    <li>Click <strong>Simulate Agent Revision</strong> in the right panel (or run <code>npm run cli</code> / connect via <code>npm run mcp</code>) to watch the agent ship v2!</li>
+  </ul>
+</body>
+</html>`;
+
+  insertVersion.run(
+    doc2.lastInsertRowid,
+    1,
+    doc2Html,
+    'html',
+    'Workshop starter guide',
+    'Anmol Wadhwa'
+  );
+}
+
+seedIfEmpty();
+
+export default db;

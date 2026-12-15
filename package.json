@@ -1,0 +1,13 @@
+{
+  "name": "doceasy",
+  "version": "0.1.0",
+  "description": "Lightweight local agent-native documentation platform MVP inspired by Razorpay's open-source SlashDocs (MIT)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "cli": "node src/cli.js",
+    "mcp": "node src/mcp.js"
+  },
+  "license": "MIT"
+}

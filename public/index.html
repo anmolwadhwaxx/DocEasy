@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <strong>DocEasy</strong>
+    </div>
+    <div class="topbar-actions">
+      <button id="themeToggle" class="btn btn-ghost btn-sm" title="Toggle theme">Theme</button>
+      <button id="newDocBtn" class="btn btn-primary btn-sm">+ New Doc</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar-left">
+      <div class="panel-header">
+        <span>Docs</span>
+        <span id="docCount" class="pill">0</span>
+      </div>
+      <div id="docList" class="doc-list"></div>
+    </aside>
+
+    <section class="viewer-pane">
+      <div class="viewer-toolbar">
+        <h1 id="docTitle">Select a document</h1>
+        <div class="viewer-controls">
+          <label for="versionSelect" class="sr-only">Version</label>
+          <select id="versionSelect" class="select select-compact"></select>
+          <button id="copyLinkBtn" class="btn btn-ghost btn-sm">Copy Link</button>
+        </div>
+      </div>
+
+      <div id="selectionBar" class="selection-bar hidden">
+        <span id="selectionPreview"></span>
+        <button id="commentOnSelectionBtn" class="btn btn-primary btn-sm">Comment</button>
+      </div>
+
+      <div class="iframe-wrap">
+        <iframe
+          id="docFrame"
+          title="Document Viewer"
+          sandbox="allow-scripts"
+        ></iframe>
+      </div>
+    </section>
+
+    <aside class="sidebar-right">
+      <div class="panel-header">
+        <span>Comments</span>
+        <div class="filter-tabs">
+          <button class="tab active" data-filter="all">All</button>
+          <button class="tab" data-filter="open">Open</button>
+          <button class="tab" data-filter="resolved">Resolved</button>
+        </div>
+      </div>
+
+      <div class="agent-action-bar">
+        <button id="simulateAgentBtn" class="btn btn-accent btn-full">
+          Run Agent Revision
+        </button>
+      </div>
+
+      <form id="commentForm" class="comment-form">
+        <div id="selectedQuoteBox" class="quote-box hidden">
+          <span id="selectedQuoteText"></span>
+          <button type="button" id="clearSelectionBtn" class="clear-quote">&times;</button>
+        </div>
+        <textarea id="commentBody" rows="2" placeholder="Add a comment..." required></textarea>
+        <div class="comment-form-footer">
+          <input id="commentAuthor" type="text" placeholder="Name" value="Anmol" />
+          <button type="submit" class="btn btn-primary btn-sm">Post</button>
+        </div>
+      </form>
+
+      <div id="commentList" class="comment-list"></div>
+    </aside>
+  </main>
+
+  <div id="publishModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>New Document</h2>
+        <button id="closeModalBtn" class="btn btn-ghost btn-sm">&times;</button>
+      </div>
+      <form id="publishForm" class="publish-form">
+        <input id="pubTitle" type="text" placeholder="Title" required />
+        <div class="form-row">
+          <select id="pubType" class="select">
+            <option value="markdown">Markdown</option>
+            <option value="html">HTML</option>
+          </select>
+          <input id="pubAuthor" type="text" placeholder="Author" value="Claude" />
+        </div>
+        <textarea id="pubContent" rows="9" placeholder="Write Markdown or HTML..." required></textarea>
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn btn-ghost btn-sm">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Publish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
